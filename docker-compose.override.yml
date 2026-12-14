@@ -1,0 +1,7 @@
+# 本地源码构建镜像（覆盖默认的 autumn27/artex 远程镜像）
+services:
+  artex:
+    image: artex:0.3.15-c04
+    build:
+      context: .
+      dockerfile: Dockerfile.local
