@@ -1743,6 +1743,18 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
 	applyTaskArchiveBlocker(&dto, archiveBlockers)
+	// 与列表接口（GET /api/tasks）对齐：补 findings 按严重度计数。此前详情接口
+	// 从不填充该字段，恒为零值，与列表口径不一致（复用同一条聚合查询，键为 ExpID）。
+	if metrics, err := s.m.PG().TaskListMetricsAll(); err == nil {
+		if metric, ok := metrics[t.ExpID]; ok {
+			dto.Findings = FindingSeverityDTO{
+				Critical: metric.Findings.Critical,
+				High:     metric.Findings.High,
+				Medium:   metric.Findings.Medium,
+				Low:      metric.Findings.Low,
+			}
+		}
+	}
 	writeJSON(w, 200, dto)
 }
 
