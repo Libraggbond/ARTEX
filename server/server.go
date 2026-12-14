@@ -932,6 +932,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/intercept/judge", s.interceptSetJudgeConfig)
 	mux.HandleFunc("GET /api/intercept/judge/usage", s.interceptJudgeUsage) // 兜底审批累计 token 用量
 
+	// ── C04 安全实验室（蜜罐与对抗场景回归）：只读/幂等运行，不产生目标流量 ──
+	mux.HandleFunc("GET /api/v1/security/lab/scenarios", s.secListLabScenarios)
+	mux.HandleFunc("POST /api/v1/security/lab/scenarios", s.secCreateLabScenario)
+	mux.HandleFunc("POST /api/v1/security/lab/scenarios/{id}/enabled", s.secSetLabScenarioEnabled)
+	mux.HandleFunc("POST /api/v1/security/lab/scenarios/{id}/run", s.secRunLabScenario)
+	mux.HandleFunc("POST /api/v1/security/lab/run-all", s.secRunAllLab)
+	mux.HandleFunc("GET /api/v1/security/lab/runs", s.secListLabRuns)
+	mux.HandleFunc("GET /api/v1/security/lab/summary", s.secLabSummary)
+
 	// /api/* goes through CORS + JWT; everything else is served by the embedded
 	// frontend (public — auth is enforced client-side and on the API). With the
 	// no-embed build the webui handler just 404s (run `next dev` separately).

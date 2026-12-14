@@ -282,6 +282,10 @@ ON CONFLICT (name) DO NOTHING`,
 	if err := d.seedDefaultAssetInterceptRules(); err != nil {
 		return fmt.Errorf("seed asset intercept rules: %w", err)
 	}
+	// §R 安全实验室：内置 C04 场景（幂等 upsert，只刷新 builtin 行）。
+	if err := d.seedLabScenarios(); err != nil {
+		return fmt.Errorf("seed lab scenarios: %w", err)
+	}
 	return nil
 }
 
