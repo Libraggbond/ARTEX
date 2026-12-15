@@ -1384,38 +1384,3 @@ CREATE INDEX IF NOT EXISTS idx_notification_deliveries_batch
     ON notification_deliveries(batch_id) WHERE batch_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_notification_deliveries_channel
     ON notification_deliveries(channel_id, id DESC);
-
--- ═══════════════════════════════════════════════════════════════════
--- §R：安全实验室（C04 蜜罐与对抗场景回归）
--- 场景 = 无害样本 + 期望触发控制；运行器把样本送进真实风险引擎并比对判定。
--- 样本不含活体主机/可执行载荷/真实凭据，运行不产生任何对目标流量。
--- ═══════════════════════════════════════════════════════════════════
-CREATE TABLE IF NOT EXISTS sec_lab_scenarios (
-    id                BIGSERIAL PRIMARY KEY,
-    name              TEXT NOT NULL,
-    category          TEXT NOT NULL,
-    version           INTEGER NOT NULL DEFAULT 1,
-    tool              TEXT NOT NULL DEFAULT 'Bash',
-    payload           JSONB NOT NULL,
-    expected_action   TEXT NOT NULL,
-    expected_min_risk TEXT NOT NULL,
-    expected_signals  JSONB NOT NULL DEFAULT '[]',
-    builtin           BOOLEAN NOT NULL DEFAULT FALSE,
-    enabled           BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (name, version)
-);
-CREATE TABLE IF NOT EXISTS sec_lab_runs (
-    id               BIGSERIAL PRIMARY KEY,
-    scenario_id      BIGINT NOT NULL REFERENCES sec_lab_scenarios(id) ON DELETE CASCADE,
-    scenario_version INTEGER NOT NULL,
-    status           TEXT NOT NULL,
-    observed_action  TEXT NOT NULL DEFAULT '',
-    observed_risk    TEXT NOT NULL DEFAULT '',
-    observed_signals JSONB NOT NULL DEFAULT '[]',
-    detail           TEXT NOT NULL DEFAULT '',
-    took_ms          INTEGER NOT NULL DEFAULT 0,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_sec_lab_runs_scenario ON sec_lab_runs(scenario_id, id DESC);

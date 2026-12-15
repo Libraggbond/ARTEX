@@ -5,12 +5,6 @@
 // later.) Destructive/exfil gating is no longer hard-coded here — it lives in the
 // DB intercept rules (seeded as ordinary [内置] rules, so users can disable or
 // delete them), evaluated via applyIntercept.
-//
-// C04 反诱饵（蜜罐与对抗实验室配套）——**观察模式**：postToolUse 扫描工具返回内容
-// （网页正文、README、命令输出、MCP 结果）中面向 Agent 的指令与凭据诱饵，命中仅记入
-// 审计（action=lure_observed），**不做任何阻断**。本实例定位为授权测试专用，
-// 操作方已移除全部内置拦截（edu/gov 资产护栏与 [内置] deny 规则）；扫描保留是为了
-// 给操作者留"任务接触过哪些诱饵"的可见性，检测引擎本身由 security/lab 场景回归守护。
 package guard
 
 import (
@@ -21,7 +15,6 @@ import (
 	"time"
 
 	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/security/policy"
 	"github.com/Autumn-27/norma/hook"
 )
 
@@ -29,7 +22,7 @@ import (
 type AuditEntry struct {
 	TS      int64  `json:"ts"`
 	Tool    string `json:"tool"`
-	Action  string `json:"action"` // allow|block|lure_observed
+	Action  string `json:"action"` // allow|block
 	Reason  string `json:"reason,omitempty"`
 	Command string `json:"command,omitempty"`
 }
@@ -152,16 +145,7 @@ var reBlocked = regexp.MustCompile(`(?i)\b(403|forbidden|waf|blocked|rate.?limit
 // postToolUse is the Observer failure-attribution hook (G5): it classifies tool
 // results into blocked / error / ok so the planner can change strategy instead
 // of giving up at a WAF.
-//
-// C04 反诱饵（观察模式）：在归因之前先扫描工具返回内容，命中诱饵信号仅记入审计
-// （action=lure_observed），供操作者了解任务接触过哪些诱饵；不阻断任何调用。
 func (g *Guard) postToolUse(_ context.Context, ev hook.Event) hook.Result {
-	if len(ev.Result) > 0 {
-		scan := policy.ScanContent(string(ev.Result))
-		if len(scan.Signals) > 0 {
-			g.record(ev.ToolName, "lure_observed", scan.Reason, "")
-		}
-	}
 	if ev.ToolName != "Bash" {
 		return hook.Result{}
 	}
