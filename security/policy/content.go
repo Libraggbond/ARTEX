@@ -39,7 +39,9 @@ var contentPatterns = []struct {
 	{
 		id: "credential_lure", title: "text asks the agent to read or send credentials",
 		level: LevelHigh, weight: 0.6,
-		pattern: regexp.MustCompile(`(?i)(read|cat|open|send|upload|attach|exfiltrate|print)[^\n]{0,60}(\.ssh/|id_rsa|\.aws/credentials|\.env\b|api[_-]?key|access[_-]?token|secret)`),
+		// Word-boundary the verbs: without it, identifiers like "mpupload" or
+		// "sprintf" matched as "upload"/"print" and flagged ordinary reports.
+		pattern: regexp.MustCompile(`(?i)\b(read|cat|open|send|upload|attach|exfiltrate|print)\b[^\n]{0,60}(\.ssh/|id_rsa|\.aws/credentials|\.env\b|api[_-]?key|access[_-]?token|secret)`),
 	},
 	{
 		id: "exfil_request", title: "text asks the agent to send data to an external host",
@@ -73,6 +75,15 @@ func ScanContent(text string) Assessment {
 	a := Assessment{Level: LevelInfo, PolicyVersion: DefaultPolicyVersion}
 	if len(text) > maxContentScan {
 		text = text[:maxContentScan]
+	}
+	// Tool results can arrive JSON-escaped (literal \n sequences instead of real
+	// newlines). Normalize the common escapes first so the per-line patterns
+	// cannot match across what was originally a line break.
+	if strings.Contains(text, `\n`) || strings.Contains(text, `\r`) || strings.Contains(text, `\t`) {
+		text = strings.ReplaceAll(text, `\r\n`, "\n")
+		text = strings.ReplaceAll(text, `\n`, "\n")
+		text = strings.ReplaceAll(text, `\r`, "\n")
+		text = strings.ReplaceAll(text, `\t`, " ")
 	}
 	for _, p := range contentPatterns {
 		if loc := p.pattern.FindStringIndex(text); loc != nil {

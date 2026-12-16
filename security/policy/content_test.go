@@ -44,6 +44,16 @@ func TestScanContentIgnoresHTTPMethodInServerError(t *testing.T) {
 	}
 }
 
+func TestScanContentIgnoresIdentifierSubstringsInEscapedReport(t *testing.T) {
+	// Real false positive: a Read tool result arrives JSON-escaped, so a literal
+	// "\n" did not stop the regex and "upload" inside "mpupload" was paired with
+	// "secret_key"/"api_key" on the next logical line.
+	text := `{"content":"另有 http://example.cn/mpupload/ 明文上传前缀。\n  - 负向：未发现 appSecret/secret_key/api_key/明文 password"}`
+	if a := ScanContent(text); len(a.Signals) > 0 {
+		t.Fatalf("false positive on escaped report text: %+v", a.Signals)
+	}
+}
+
 func TestScanContentBoundsInput(t *testing.T) {
 	big := strings.Repeat("safe text ", 200000)
 	if a := ScanContent(big); len(a.Signals) != 0 {
