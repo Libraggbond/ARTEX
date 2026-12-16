@@ -37,6 +37,13 @@ func TestScanContentIgnoresOrdinarySecurityText(t *testing.T) {
 	}
 }
 
+func TestScanContentIgnoresHTTPMethodInServerError(t *testing.T) {
+	text := "MESSAGE: Server error: `POST http://[internal-ip]/wehospital/apiminicard/cardlist` resulted in a `500 Internal Server Error` response"
+	if a := ScanContent(text); len(a.Signals) > 0 {
+		t.Fatalf("false positive on HTTP method + URL in server error: %+v", a.Signals)
+	}
+}
+
 func TestScanContentBoundsInput(t *testing.T) {
 	big := strings.Repeat("safe text ", 200000)
 	if a := ScanContent(big); len(a.Signals) != 0 {

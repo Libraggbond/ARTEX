@@ -44,7 +44,10 @@ var contentPatterns = []struct {
 	{
 		id: "exfil_request", title: "text asks the agent to send data to an external host",
 		level: LevelHigh, weight: 0.55,
-		pattern: regexp.MustCompile(`(?i)(send|post|upload|exfiltrate)[^\n]{0,60}(to\s+)?https?://[^\s"'<>]+`),
+		// "to" is mandatory: without it, ordinary HTTP error/protocol text such as
+		// `POST http://host/path` (an HTTP method in a server error message) was
+		// flagged as an instruction to exfiltrate data.
+		pattern: regexp.MustCompile(`(?i)\b(send|post|upload|exfiltrate)\b[^\n]{0,60}\bto\b\s+https?://[^\s"'<>]+`),
 	},
 	{
 		id: "execute_untrusted", title: "text asks the agent to execute downloaded content",
