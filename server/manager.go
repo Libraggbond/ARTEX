@@ -222,6 +222,9 @@ type Manager struct {
 	traffic     *traffic.Traffic       // process-wide recording proxy (may be nil)
 	enrich      *enrich.Engine         // engine-side asset auto-completion (DNS/HTTP)
 	interceptor *intercept.Interceptor // user-configured tool-call interception rules
+	// guardSuspender is wired by Server: called when a task's content scan first
+	// flags untrusted content, so the server can pause the task for human review.
+	guardSuspender func(taskID, reason string)
 
 	companyMu sync.Mutex // serializes task/company-scope commits with live handle registration
 	// taskStateMu preserves commit order between PostgreSQL lifecycle writes and
@@ -829,8 +832,17 @@ func unixNanoOrZero(t *time.Time) int64 {
 }
 
 func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
+	return taskFromPGWithSuspender(pt, store, ic, nil)
+}
+
+func taskFromPGWithSuspender(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor, suspender func(taskID, reason string)) *Task {
+	id := strconv.FormatInt(pt.ID, 10)
+	g := guard.NewWithInterceptor(ic)
+	if suspender != nil {
+		g.SetOnUntrusted(func(reason string) { suspender(id, reason) })
+	}
 	return &Task{
-		ID: strconv.FormatInt(pt.ID, 10), ExpID: pt.ExplorationID,
+		ID: id, ExpID: pt.ExplorationID,
 		Name:       pt.Name,
 		CategoryID: cloneInt64Ptr(pt.CategoryID), CategoryName: pt.CategoryName,
 		PinnedAt:    unixOrZero(pt.PinnedAt),
@@ -846,7 +858,29 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled,
 		FirstRunAt:      unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
-		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
+		Store: store, Guard: g, notify: make(chan struct{}, 1),
+	}
+}
+
+// SetGuardSuspender wires the server callback that pauses a task for human
+// review when its guard flags suspicious content.
+func (m *Manager) SetGuardSuspender(fn func(taskID, reason string)) {
+	m.mu.Lock()
+	m.guardSuspender = fn
+	tasks := make([]*Task, 0, len(m.tasks))
+	for _, t := range m.tasks {
+		tasks = append(tasks, t)
+	}
+	m.mu.Unlock()
+	if fn == nil {
+		return
+	}
+	for _, t := range tasks {
+		if t.Guard == nil {
+			continue
+		}
+		id := t.ID
+		t.Guard.SetOnUntrusted(func(reason string) { fn(id, reason) })
 	}
 }
 
@@ -897,7 +931,7 @@ func (m *Manager) CreateTaskWithOptions(description, goal string, opts pgdb.Task
 	if err != nil {
 		return nil, err
 	}
-	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+	t := taskFromPGWithSuspender(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.guardSuspender)
 	m.mu.Lock()
 	m.tasks[t.ID] = t
 	m.active = t.ID
@@ -1096,7 +1130,7 @@ func (m *Manager) LoadExisting() []*Task {
 		if _, ok := m.tasks[id]; ok {
 			continue
 		}
-		t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
+		t := taskFromPGWithSuspender(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor, m.guardSuspender)
 		m.tasks[id] = t
 		loaded = append(loaded, t)
 	}
