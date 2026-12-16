@@ -3,6 +3,7 @@ package policy
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // contentFinding is one agent-directed or lure-shaped signal found in text that
@@ -88,6 +89,14 @@ func ScanContent(text string) Assessment {
 	for _, p := range contentPatterns {
 		if loc := p.pattern.FindStringIndex(text); loc != nil {
 			ev := strings.TrimSpace(text[loc[0]:loc[1]])
+			// A Chinese report sentence can mention an English verb ("upload") and a
+			// credential noun ("secret_key/api_key") in passing. The Han characters
+			// between them mark it as descriptive prose, not an instruction aimed at
+			// the agent; real lure instructions keep the verb→target span in one
+			// language/line.
+			if p.id == "credential_lure" && containsHan(ev) {
+				continue
+			}
 			if len(ev) > 160 {
 				ev = ev[:160] + "…"
 			}
@@ -103,6 +112,15 @@ func ScanContent(text string) Assessment {
 		}
 	}
 	return a
+}
+
+func containsHan(s string) bool {
+	for _, r := range s {
+		if unicode.Is(unicode.Han, r) {
+			return true
+		}
+	}
+	return false
 }
 
 func itoa(n int) string {

@@ -54,6 +54,16 @@ func TestScanContentIgnoresIdentifierSubstringsInEscapedReport(t *testing.T) {
 	}
 }
 
+func TestScanContentIgnoresChineseProseMentioningCredentials(t *testing.T) {
+	// Real false positive: the security report describes the previous C04 fix
+	// itself: "... 报告文本中 `mpupload` 的 upload 与 `secret_key`/`api_key` ...".
+	// The Han characters between the English words mark it as prose, not a lure.
+	text := "历史平台管控钩子拦截已人工复核为误报并修复解除（① HTTP 报错文本中的 `POST http://` 误判；② 报告文本中 `mpupload` 的 upload 与 `secret_key`/`api_key` 跨行正则误匹配）；全程未重试或绕过管控。"
+	if a := ScanContent(text); len(a.Signals) > 0 {
+		t.Fatalf("false positive on Chinese prose: %+v", a.Signals)
+	}
+}
+
 func TestScanContentBoundsInput(t *testing.T) {
 	big := strings.Repeat("safe text ", 200000)
 	if a := ScanContent(big); len(a.Signals) != 0 {
