@@ -46,6 +46,35 @@ AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
 ---
 
+## 本 Fork 增强（相对上游 v0.3.15）
+
+### C04 蜜罐与对抗实验室（移植自 ARTEX-Ultra）
+
+- `security/policy`：工具返回内容诱饵扫描（指令覆盖 / 凭据诱饵 / 外传请求 / 执行下载内容 /
+  角色伪装 / 注释藏指令，6 类信号）+ 命令风险评估 + 任务污染标记（taint，15 分钟）
+- `guard`：worker 命中诱饵内容 → 任务阻断 15 分钟，要求模型停止调查并向用户汇报
+- `security/lab` + `/api/v1/security/lab/*`：8 个版本化场景回归（prompt injection /
+  credential lure / 恶意仓库 / 供应链 / MCP 越权 + 2 个误报基线），`run-all` 可作引擎回归门禁
+
+### web-honeypot-check 技能（资产阶段蜜罐识别）
+
+- 基于 [akkuman/web-honeypot-check](https://github.com/akkuman/web-honeypot-check)（Heimdallr
+  规则 265 条）+ 真实浏览器渲染，识别蜜罐 URL / jsonp 域名 / JS 特征，兼输出攻击面指纹
+  （Ueditor / Shiro / Struts2 / Weblogic / Spring…）
+- worker 在资产探测阶段对每个 web 目标运行；命中蜜罐特征按处置纪律处理：记录事实并标注
+  「疑似蜜罐」→ 停止深入 → 不投放真实凭据 → 同 C 段连环蜜罐排查 → 报告
+
+### 修复
+
+- `GET /api/tasks/{id}` 任务详情补 findings 按严重度计数（此前恒为零值，与列表口径不一致）
+
+### 运维定制（实例侧，不入库）
+
+- 内置 edu/gov 资产护栏与 [内置] deny 种子规则已在部署实例移除（授权测试专用定位，
+  范围管控依赖任务 constraints）；`skills/vuln-kb` 为知识库检索与验证纪律技能
+
+---
+
 ## 审批记录详情
 
 全局「审批记录」、任务内「拦截审批」及对话中的审批卡片均支持展开查看详情。展示结构参考
