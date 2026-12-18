@@ -114,18 +114,6 @@ docker compose up -d
 
 ---
 
-## 交流群
-
-扫码关注微信公众号 **SecSentry**，在公众号后台私信即可入群交流。
-
-<div align="center">
-
-<img src="screenshots/wx.png" alt="微信公众号 SecSentry" width="480" />
-
-</div>
-
----
-
 ## 许可与免责声明
 
 本项目基于上游 [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX)（AGPL-3.0），
